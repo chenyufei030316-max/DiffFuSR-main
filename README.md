@@ -133,6 +133,81 @@ python 7_benchmark_DiffFuSR.py
 
 The script prints all metrics
 
+## 6. Run on your own RGB + NIR imagery
+
+Steps 0-5 above reproduce the paper's results on the **opensr-test** benchmark.
+`8_sr_rgb_custom_data.py` / `9_fuse_nir_gs_custom_data.py` / `10_fuse_nir_nn_custom_data.py`
+are a separate, self-contained pipeline for running the *pretrained* SR + fusion
+models on **arbitrary Sentinel-2-style RGB + NIR imagery** that isn't part of
+that benchmark -- no retraining needed, just the checkpoints from step 2c.
+
+### 6a. What your data needs to look like
+
+- **RGB**: 3-band GeoTIFF, ~10 m ground sample distance, any pixel value range
+  (the script auto-detects and rescales it).
+- **NIR**: 1-band GeoTIFF, same resolution and footprint as the RGB file.
+- RGB and NIR must be two separate files (RGB is fed to the diffusion SR
+  model; NIR is fused in afterwards -- see the module docstring in
+  `9_fuse_nir_gs_custom_data.py` for why NIR can't just be super-resolved
+  the same way RGB is).
+
+### 6b. Single scene
+
+```bash
+python 8_sr_rgb_custom_data.py --rgb path/to/rgb.tif --gpu 0 --save_png
+# -> sr_rgb.tif (float32, 3-band) next to rgb.tif
+
+python 9_fuse_nir_gs_custom_data.py \
+    --rgb_lr path/to/rgb.tif --nir path/to/nir.tif \
+    --sr_rgb path/to/sr_rgb.tif
+# -> sr_nir.tif (float32, 4-band: R, G, B, fused NIR)
+```
+
+### 6c. Batch (many locations x many years)
+
+Both scripts also accept a batch mode that loads the model once and loops
+over a list of "cells", each with one scene per year. This expects a
+directory layout like:
+
+```bash
+<tp_dir>/
+└─ <cell_id>/
+   ├─ s2_<year>_id<cell_id>_<suffix>.tif      # RGB
+   └─ s2nir_<year>_id<cell_id>_<suffix>.tif   # NIR
+```
+
+```bash
+python 8_sr_rgb_custom_data.py \
+    --cell_list cells.txt --tp_dir /path/to/data \
+    --out_dir super_training_data --years 2019 2020 2021 2022 2023 2024 \
+    --gpu 0 --save_png
+
+python 9_fuse_nir_gs_custom_data.py \
+    --cell_list cells.txt --tp_dir /path/to/data \
+    --out_dir super_training_data --years 2019 2020 2021 2022 2023 2024 \
+    --save_png
+```
+
+`cells.txt` is a plain text file, one cell ID per line. Output per cell/year:
+
+```bash
+super_training_data/<cell_id>/
+├─ s2_super_<year>_id<cell_id>_<suffix>.tif     # SR RGB (float32)
+├─ s2_super_<year>_id<cell_id>_<suffix>.png     # SR RGB preview (8-bit)
+├─ s2nir_super_<year>_id<cell_id>_<suffix>.tif  # SR RGB + fused NIR (float32, 4-band)
+├─ s2nir_super_<year>_id<cell_id>_<suffix>.png  # NIR-G-B composite preview
+└─ geo_meta_id<cell_id>_<suffix>.json           # CRS/geotransform/size (one per cell)
+```
+
+### 6d. GS vs. NN fusion for NIR
+
+`9_fuse_nir_gs_custom_data.py` fuses NIR with classical Gram-Schmidt
+pan-sharpening (no training data needed). `10_fuse_nir_nn_custom_data.py` is
+a drop-in alternative that uses the pretrained fusion network's 10 m-band
+submodule instead -- same CLI shape, same inputs, potentially better detail
+but depends on how close your imagery is to the fusion model's training
+distribution. Compare both on a few scenes before committing to one.
+
 ## Folder layout (summary)
 
 ```bash
