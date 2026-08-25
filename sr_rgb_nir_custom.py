@@ -125,6 +125,11 @@ def super_resolution_s2_RGB_NIR(img_list:list, out_dir:str, DiffFuSR_checkpoint:
         if idx % 10 == 0:
             logging.info(f"Processing {idx+1}/{len(img_list)}: {img_path}")
 
+        output_path = os.path.join(out_dir, f"{os.path.basename(img_path).split('.')[0]}_sr.tif")
+        if os.path.isfile(output_path):
+            logging.warning(f"Output file already exists, skipping: {output_path}, please delete it first if you want to re-run the processing.")
+            continue
+
         if check_input_file(img_path) is False:
             logging.error(f"Skipping invalid input file: {img_path}")
             continue
@@ -159,8 +164,6 @@ def super_resolution_s2_RGB_NIR(img_list:list, out_dir:str, DiffFuSR_checkpoint:
                              transform=new_transform)
 
             # save the output to a new GeoTIFF file
-            output_path = os.path.join(out_dir, f"{os.path.basename(img_path).split('.')[0]}_sr.tif")
-
             with rasterio.open(output_path, 'w', **profile) as dst:
                 dst.write(out_data)
                 # add tag descriptions for each band
