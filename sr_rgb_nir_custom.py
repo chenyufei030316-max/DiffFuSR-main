@@ -163,6 +163,9 @@ def super_resolution_s2_RGB_NIR(img_list:list, out_dir:str, DiffFuSR_checkpoint:
 
             with rasterio.open(output_path, 'w', **profile) as dst:
                 dst.write(out_data)
+                # add tag descriptions for each band
+                for i, name in enumerate(["B4_Red_SR", "B3_Green_SR", "B2_Blue_SR", "B8_NIR_SR"], start=1):
+                            dst.update_tags(i, name=name)
 
 
 def main(args):
