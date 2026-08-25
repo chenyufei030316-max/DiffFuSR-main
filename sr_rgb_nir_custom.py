@@ -26,10 +26,13 @@ log_file= 's2_rgb_nir_super_resolution.log'
 log_level = logging.INFO  # records messages with level INFO
 # logs to appear both in the terminal and in a file
 logging.basicConfig(level=log_level,
+                    format="%(asctime)s - %(levelname)s - %(message)s",
                     handlers=[
                             logging.FileHandler(log_file),
                             logging.StreamHandler()
-                            ])    
+                            ],
+                            force=True
+                            )
 
 
 def check_s2_RGB_NIR_bands(img_file):
